@@ -128,9 +128,28 @@
     </div>
     <button onclick="doLogin()" class="btn bg-teal-600 hover:bg-teal-700 text-white w-full py-2.5 mt-4 text-sm">เข้าสู่ระบบ</button>
     <div id="licenseNotice" class="hidden mt-3 text-xs text-left bg-rose-50 border border-rose-200 text-rose-600 rounded-lg p-2"></div>
+    <div id="guestEntry" class="hidden mt-3">
+      <button onclick="openGuest()" class="btn bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 w-full py-2.5 text-sm">👁️ เข้าชมภาพรวม (ผู้เยี่ยมชม)</button>
+    </div>
     <div id="lookupEntry" class="hidden border-t mt-4 pt-3">
       <button onclick="openLookup()" class="btn bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 w-full py-2.5 text-sm">🔎 ตรวจผลการเรียน (นักเรียน/ผู้ปกครอง)</button>
     </div>
+  </div>
+</div>
+
+<!-- ====================== ผู้เยี่ยมชม (สาธารณะ • ดูภาพรวมอย่างเดียว) ====================== -->
+<div id="guestScreen" class="fixed inset-0 z-[85] bg-gradient-to-br from-teal-50 via-white to-amber-50 hidden overflow-y-auto p-3">
+  <div class="max-w-4xl mx-auto">
+    <div class="card p-4 mb-3 flex items-center gap-3">
+      <div id="gv_logo" class="shrink-0"><div class="text-3xl">🏫</div></div>
+      <div class="min-w-0 flex-1">
+        <h2 id="gv_school" class="font-bold text-teal-700"></h2>
+        <p id="gv_sub" class="text-xs text-slate-500"></p>
+      </div>
+      <button onclick="closeGuest()" class="btn bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-2 text-xs shrink-0">← ออก</button>
+    </div>
+    <div class="text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 mb-3">👁️ โหมดผู้เยี่ยมชม — แสดงเฉพาะตัวเลขรวม ไม่มีข้อมูลรายบุคคล <span id="gv_asof"></span></div>
+    <div id="gv_body"></div>
   </div>
 </div>
 
@@ -992,6 +1011,15 @@
               <button onclick="copyLookupLink()" class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 text-xs">📋 คัดลอก</button>
             </div>
             <p class="text-[11px] text-slate-400 mt-1">ลิงก์นี้แชร์ในกลุ่มผู้ปกครองได้ • นักเรียนต้องมี "วันเกิด" ในประวัตินักเรียน • กดบันทึกด้านล่างเพื่อให้มีผล</p>
+          </div>
+        </div>
+        <div class="border-t mt-3 pt-3">
+          <h3 class="font-semibold text-sky-700 text-sm">👁️ โหมดผู้เยี่ยมชม</h3>
+          <label class="flex items-center gap-2 text-sm py-1"><input type="checkbox" id="set_guestEnabled" class="w-5 h-5"> เปิดให้เข้าชมภาพรวมโดยไม่ต้องล็อกอิน</label>
+          <p class="text-[11px] text-slate-400">ใครมีลิงก์ก็เห็นตัวเลขรวม (จำนวนนักเรียน การมาเรียน ความคืบหน้าคะแนน การกระจายผลการเรียน ปฏิทิน) • ไม่มีชื่อ คะแนน หรือประวัติรายคน และแก้ไขอะไรไม่ได้ • ตัวเลขอัปเดตทุก ~5 นาที</p>
+          <div class="flex gap-2 mt-2">
+            <input id="set_guestLink" readonly class="inp text-xs flex-1 bg-slate-50">
+            <button onclick="copyGuestLink()" class="btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 text-xs">📋 คัดลอก</button>
           </div>
         </div>
         <div class="border-t mt-3 pt-3">
@@ -2489,7 +2517,7 @@ function applySettingsToUI(){
   { const cs=document.getElementById('set_currentSemester'); if(cs) cs.value=currentSem(); }
   refreshLevelSelects(); updateSemChip();
   document.querySelectorAll('.js-mOnly').forEach(x=>x.classList.toggle('hidden',!scopeHas('ม')));
-  { const sl=document.getElementById('set_scopeLic'); if(sl){ sl.textContent=s.scopeLicensed?('🔐 สิทธิ์ที่ซื้อไว้: '+s.scopeLicensed+' (ตั้งเกินนี้ไม่ได้ — ขยายสิทธิ์ติดต่อครูพร้อมสอน)'):''; sl.classList.toggle('hidden',!s.scopeLicensed); } }
+  { const sl=document.getElementById('set_scopeLic'); if(sl){ sl.textContent=s.scopeLicensed?('🔐 สิทธิ์ที่ซื้อไว้: '+s.scopeLicensed+' (ตั้งเกินนี้ไม่ได้ — ขยายสิทธิ์ติดต่อครูรุ่งนิรันดร์)'):''; sl.classList.toggle('hidden',!s.scopeLicensed); } }
   setImg('logoPreview', s.logoURL);
   setImg('dirSignPreview', s.directorSignURL);
   setImg('depSignPreview', s.deputySignURL);
@@ -2503,6 +2531,8 @@ function applySettingsToUI(){
   const lcl=document.getElementById('set_lookupCodeLen'); if(lcl) lcl.value=s.lookupCodeLen||'';
   [['passPercent','50'],['minAttendPercent','80'],['remedyCapPercent','50'],['promoteMaxFail','0']].forEach(([k,def])=>{ const e=document.getElementById('set_'+k); if(e) e.value=(s[k]!==undefined&&s[k]!=='')?s[k]:def; });
   const lk=document.getElementById('set_lookupLink'); if(lk) lk.value=lookupLink();
+  const ge=document.getElementById('set_guestEnabled'); if(ge) ge.checked=String(s.guestEnabled)==='1';
+  const gl=document.getElementById('set_guestLink'); if(gl) gl.value=guestLink();
 }
 // ค่าวันที่จากชีต (yyyy-MM-dd หรือ yyyy-MM-dd HH:mm:ss หรือ yyyyMMdd) → ค่าสำหรับ <input type=date>
 function termDateInput(v){
@@ -2543,6 +2573,7 @@ async function saveSettings(){
   s.lookupLockedOnly=document.getElementById('set_lookupLockedOnly').checked?'1':'';
   s.requirePrincipal=document.getElementById('set_requirePrincipal').checked?'1':'0';
   s.issueEnabled=document.getElementById('set_issueEnabled').checked?'1':'';
+  s.guestEnabled=document.getElementById('set_guestEnabled').checked?'1':'';
   s.lookupTerm=document.getElementById('set_lookupTerm').value==='mid'?'mid':'year';
   s.lookupCodeLen=String(Math.max(0,parseInt(document.getElementById('set_lookupCodeLen').value,10)||0)||'');
   for(const [k,mx] of [['passPercent',100],['minAttendPercent',100],['remedyCapPercent',100],['promoteMaxFail',20]]){
@@ -3958,6 +3989,63 @@ function fillLookupDateSelects(){
   document.getElementById('lk_y').innerHTML='<option value="">ปี พ.ศ.</option>'+Array.from({length:22},(_,i)=>`<option>${be-3-i}</option>`).join('');
 }
 // เข้าผ่านลิงก์ ?check (นักเรียน/ผู้ปกครอง) = โหมดตรวจผลอย่างเดียว: ไม่มีปุ่มกลับหน้าครู ไม่โหลดหน้าล็อกอิน ไม่อ่าน session
+/* ---------- โหมดผู้เยี่ยมชม: เรียก action เดียว (getGuestOverview) ไม่มี token จึงแก้ไขอะไรไม่ได้ ---------- */
+function isVisitLink(){ return /[?&]visit\b/.test(location.search); }
+function guestLink(){ return location.origin+location.pathname+'?visit'; }
+function copyGuestLink(){
+  const t=guestLink();
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('คัดลอกลิงก์แล้ว'))
+    .catch(()=>{ const el=document.getElementById('set_guestLink'); el.select(); document.execCommand('copy'); toast('คัดลอกลิงก์แล้ว'); });
+}
+async function openGuest(){
+  const ls=document.getElementById('loginScreen'); ls.classList.add('hidden'); ls.classList.remove('flex');
+  document.getElementById('guestScreen').classList.remove('hidden');
+  const el=document.getElementById('gv_body');
+  el.innerHTML='<div class="card p-6 text-center text-sm text-slate-500">กำลังโหลดภาพรวม…</div>';
+  try{ renderGuest(await GAS.call('getGuestOverview')); }
+  catch(e){
+    el.innerHTML='<div class="card p-6 text-center text-sm text-rose-600">'+esc(e.message)+'<br><button onclick="openGuest()" class="btn bg-slate-100 text-slate-700 px-4 py-2 mt-3 text-xs">ลองใหม่</button></div>';
+  }
+}
+function closeGuest(){
+  document.getElementById('guestScreen').classList.add('hidden');
+  if(history.replaceState && isVisitLink()) history.replaceState(null,'',location.pathname);
+  startApp();   // เครื่องที่ล็อกอินค้างไว้กลับเข้าระบบเดิม • ไม่มี session = หน้าล็อกอิน
+}
+function renderGuest(d){
+  const c=d.counts||{}, a=d.attendance, n=x=>Number(x||0).toLocaleString('th-TH');
+  document.getElementById('gv_school').textContent=d.schoolName||'';
+  document.getElementById('gv_sub').textContent=[d.area, d.academicYear?'ปีการศึกษา '+d.academicYear:''].filter(Boolean).join(' • ');
+  document.getElementById('gv_asof').textContent='• ข้อมูล ณ '+beTs(d.asOf);
+  if(d.logoURL) document.getElementById('gv_logo').innerHTML=`<img src="${esc(d.logoURL)}" alt="" class="w-12 h-12 object-contain">`;
+  const tile=(v,l,col)=>`<div class="card p-3 text-center"><div class="text-2xl font-bold ${col}">${v}</div><div class="text-xs text-slate-500 mt-1">${l}</div></div>`;
+  const box=(t,b)=>`<div class="card p-4 mb-3"><h3 class="font-semibold text-slate-700 text-sm mb-2">${t}</h3>${b}</div>`;
+  const bar=(l,p,r,col)=>`<div class="flex items-center gap-2 text-xs py-1"><span class="w-20 shrink-0">${esc(l)}</span><span class="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden"><span class="block h-full ${col}" style="width:${Math.max(0,Math.min(100,p))}%"></span></span><span class="w-24 text-right text-slate-600 shrink-0">${r}</span></div>`;
+  let h='<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">'+tile(n(c.students),'นักเรียน','text-teal-700')+tile(n(c.rooms),'ห้องเรียน','text-blue-700')+tile(n(c.teachers),'ครูและบุคลากร','text-violet-700')+tile(n(c.subjects),'รายวิชา','text-amber-700')+'</div>';
+  const mx=Math.max(1,...(d.levels||[]).map(x=>x.students));
+  h+=box('🧑‍🎓 นักเรียนแยกตามชั้น',(d.levels||[]).map(x=>bar(x.level,x.students/mx*100,n(x.students)+' คน • '+x.rooms+' ห้อง','bg-teal-500')).join('')||'<p class="text-xs text-slate-400">ยังไม่มีข้อมูล</p>');
+  if(a){
+    let b;
+    if(!a.taken) b='<p class="text-xs text-slate-400">วันนี้ยังไม่มีการเช็คชื่อ</p>';
+    else{
+      b=`<p class="text-xs text-slate-500 mb-2">เช็คชื่อแล้ว ${a.taken}/${a.rooms} ห้อง</p><div class="grid grid-cols-4 gap-2 text-center text-xs mb-3">`+
+        [['มา',a.present,'text-emerald-600'],['สาย',a.late,'text-amber-600'],['ลา',a.leave,'text-sky-600'],['ขาด',a.absent,'text-rose-600']].map(x=>`<div class="rounded-lg bg-slate-50 py-2"><div class="text-lg font-bold ${x[2]}">${n(x[1])}</div>${x[0]}</div>`).join('')+'</div>'+
+        a.byRoom.map(r=>{
+          if(!r.taken) return bar(r.room,0,'ยังไม่เช็ค','bg-slate-300');
+          if(r.hidden) return bar(r.room,0,'ไม่แสดง*','bg-slate-300');
+          const come=r.present+r.late; return bar(r.room,r.total?come/r.total*100:0,'มา '+come+'/'+r.total,'bg-emerald-500');
+        }).join('')+(a.byRoom.some(r=>r.hidden)?'<p class="text-[11px] text-slate-400 mt-1">* ห้องที่มีนักเรียนน้อยมาก ไม่แสดงตัวเลขเพื่อคุ้มครองข้อมูลส่วนบุคคล</p>':'');
+    }
+    h+=box('✅ การมาเรียนวันนี้ ('+esc(thDate(d.date))+')',b);
+  }
+  if((d.progress||[]).length) h+=box('📝 ความคืบหน้าการบันทึกคะแนน',d.progress.map(x=>bar(x.level,x.percent,x.percent+'%','bg-blue-500')).join(''));
+  const dist=(o,keys)=>{ const tot=keys.reduce((s,k)=>s+(o[k]||0),0); return tot?keys.filter(k=>o[k]).map(k=>bar(k,o[k]/tot*100,(o[k]/tot*100).toFixed(1)+'%','bg-violet-500')).join(''):''; };
+  const g=d.grades||{}, d68=dist(g.byLevel68||{},['เชี่ยวชาญ','ชำนาญ','พัฒนา','เริ่มต้น','ไม่ผ่าน']), d51=dist(g.byGrade51||{},['4','3.5','3','2.5','2','1.5','1','0']);
+  if(d68) h+=box('📊 ระดับความสามารถ (หลักสูตร 2568) รวมทุกวิชา',d68);
+  if(d51) h+=box('📊 ระดับผลการเรียน (หลักสูตร 2551) รวมทุกวิชา',d51);
+  if((d.calendar||[]).length) h+=box('🗓️ ปฏิทินที่จะถึง',d.calendar.map(e=>`<div class="text-xs py-1 border-b border-slate-100 last:border-0"><b>${esc(thDate(e.date))}</b> • ${esc(e.title||((CAL_TYPE[e.type]||{}).label)||'')}</div>`).join(''));
+  document.getElementById('gv_body').innerHTML=h;
+}
 function isCheckOnly(){ return /[?&]check\b/.test(location.search); }
 async function openLookup(){
   fillLookupDateSelects();
@@ -5516,7 +5604,7 @@ async function showLoginScreen(){
     state.teachers=[];   // รายชื่อเต็มโหลดใหม่หลังล็อกอิน (หน้าล็อกอินได้แค่ชื่อ)
     const sel=document.getElementById('loginName');
     sel.innerHTML='<option value="">— เลือกชื่อ —</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    if(info){ state.publicInfo=info; document.getElementById('lookupEntry').classList.toggle('hidden',!info.lookupEnabled); }
+    if(info){ state.publicInfo=info; document.getElementById('lookupEntry').classList.toggle('hidden',!info.lookupEnabled); document.getElementById('guestEntry').classList.toggle('hidden',!info.guestEnabled); }
   }catch(e){ if(e.code!=='EXPIRED'){ setStatus(false); toast(e.message,'error'); } }
 }
 
@@ -5924,6 +6012,7 @@ function renderHealth(r){
 
 // ---------- 👨‍💻 ผู้พัฒนา ----------
 const DEV_CHANGELOG=[
+  ['2026-12-23','โหมดผู้เยี่ยมชม: ดูตัวเลขรวมได้โดยไม่ต้องล็อกอิน (เปิด/ปิดที่เมนู 👪 ตรวจผลออนไลน์ • ค่าเริ่มต้นปิด • ไม่มีข้อมูลรายบุคคล) • แก้บั๊ก: จำกัดสิทธิ์นิเทศ/มอบหมายงาน, บัญชีที่บทบาทไม่ถูกต้องใช้งานไม่ได้, บันทึกผลแก้ ร/มส/มผ แล้วล้างแคชทันที'],
   ['2026-11-18','ศูนย์ควบคุมกำหนด "ขอบเขตชั้นที่ซื้อ" ได้ → โรงเรียนตั้งขอบเขตเกินสิทธิ์ไม่ได้ และโรงเรียนใหม่ใช้ขอบเขตตามที่ซื้ออัตโนมัติ (แสดงสิทธิ์ในหน้าตั้งค่า)'],
   ['2026-11-18','เติม 0 ช่องคะแนนว่าง (แอดมิน • เลือกวิชา×ห้อง • ย้อนกลับได้ • ข้ามนักเรียนที่ติด ร/มส/มผ และวิชาที่ล็อก) • ส่งออก SchoolMIS เลือกภาคเรียนได้ (ม.) + คอลัมน์ภาค/หน่วยกิต'],
   ['2026-11-18','ม. (หลักสูตร 2551): ใบรายงานผลการเรียน ม. แยกภาค 1/2 + หน่วยกิต (ชม.÷40) + GPA รายภาค/GPAX • ใบรายงานกลางปีของ ม. = ผลภาคเรียนที่ 1 • ความสามารถ 2568 ไม่คิดกับห้อง ม. • นักเรียนเสี่ยงของ ม. ใช้ GPA ถ่วงหน่วยกิต • ชื่อชั้นในเอกสารตาม ป./ม. • ซ่อนเมนูสรุปผล 2568 เมื่อเปิดเฉพาะ ม.'],
@@ -6083,7 +6172,7 @@ const LOGIN_LOGO_BASE64='';
 const APP_NAME='NSR SMART ประถมศึกษา';
 const APP_NAME_HTML='NSR <span class="text-emerald-500">SMART</span> <span class="text-slate-600">ประถมศึกษา</span>';
 const APP_TAGLINE='ระบบรายงานผลการเรียน หลักสูตร 2568 (เทียบเคียง 2551)';
-const APP_BUILD='2026-11-18e'; // เลขเวอร์ชันหน้าเว็บ — ใช้เช็คว่าไฟล์ล่าสุดขึ้น GitHub Pages แล้วหรือยัง
+const APP_BUILD='2026-12-23a'; // เลขเวอร์ชันหน้าเว็บ — ใช้เช็คว่าไฟล์ล่าสุดขึ้น GitHub Pages แล้วหรือยัง
 const TH_M_ABBR=['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 // โหลดรายการ (วัน|ห้อง|คาบ) ที่เช็คแล้วของเดือนนั้น (cache ต่อเดือน)
 async function attMonthKeys(month){
@@ -9832,6 +9921,7 @@ async function savePerms(){
    ============================================================ */
 async function startApp(){
   try{
+    if(isVisitLink() && !isCheckOnly()){ openGuest(); return; }   // ลิงก์ผู้เยี่ยมชม: ไม่อ่าน session ครู
     if(isCheckOnly()){ openLookup(); return; }   // โหมดนักเรียน: ไม่อ่าน session ครู ไม่โหลดรายชื่อครู
     const saved=localStorage.getItem('kps_session');
     const su=saved?JSON.parse(saved):null;
