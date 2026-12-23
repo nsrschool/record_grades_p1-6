@@ -5472,10 +5472,16 @@ async function renderHome(){
   const u=state.currentUser;
   const oversight = isOversightUser(u);
   try{
-    const tasks=[GAS.call('getStats'), GAS.call('getAttendanceDashboard',{date:todayISO()})];
-    if(oversight){ tasks.push(GAS.call('getTeachingSummary')); tasks.push(GAS.call('getRiskStudents',{})); }
-    const r=await Promise.all(tasks.map(p=>p.catch(()=>null)));
-    stats=r[0]; dash=r[1]; tsum=r[2]; risk=r[3];
+    let hd=null;
+    try{ hd=await GAS.call('getHomeData',{date:todayISO()}); }
+    catch(e){ if(!/getHomeData|unknown action|ไม่รู้จัก/i.test(String(e&&e.message||''))) hd={}; }   // หลังบ้านรุ่นเก่า → ใช้วิธีเดิม
+    if(hd){ stats=hd.stats; dash=hd.dash; tsum=hd.tsum; risk=hd.risk; }
+    else {
+      const tasks=[GAS.call('getStats'), GAS.call('getAttendanceDashboard',{date:todayISO()})];
+      if(oversight){ tasks.push(GAS.call('getTeachingSummary')); tasks.push(GAS.call('getRiskStudents',{})); }
+      const r=await Promise.all(tasks.map(p=>p.catch(()=>null)));
+      stats=r[0]; dash=r[1]; tsum=r[2]; risk=r[3];
+    }
   }catch(e){}
 
   const t=dash?dash.totals:null;
@@ -5492,7 +5498,7 @@ async function renderHome(){
     cards.push(['ส่งเอกสารแล้ว', docPct+'%', docPct>=80?'text-emerald-600':'text-amber-600']);
   }
   if(oversight && risk && featureOn('risk')){
-    const riskN=Array.isArray(risk)?risk.length:((risk&&Array.isArray(risk.students))?risk.students.length:0);
+    const riskN=Array.isArray(risk)?risk.length:(Array.isArray(risk.students)?risk.students.length:Number(risk.total)||0);
     cards.push(['นักเรียนเสี่ยง', riskN+' คน', riskN?'text-rose-600':'text-emerald-600']);
   }
   document.getElementById('homeStats').className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4';
@@ -6012,6 +6018,7 @@ function renderHealth(r){
 
 // ---------- 👨‍💻 ผู้พัฒนา ----------
 const DEV_CHANGELOG=[
+  ['2026-12-23','เร็วขึ้น: หน้าแรกโหลดด้วยคำขอเดียว (เดิม 4) และจำผลไว้ • ตรวจสุขภาพข้อมูลอ่านแต่ละชีตครั้งเดียว • อนุมัติ/ปลดล็อกทั้งห้องอ่านและเขียนชีตน้อยลง'],
   ['2026-12-23','โหมดผู้เยี่ยมชม: ดูตัวเลขรวมได้โดยไม่ต้องล็อกอิน (เปิด/ปิดที่เมนู 👪 ตรวจผลออนไลน์ • ค่าเริ่มต้นปิด • ไม่มีข้อมูลรายบุคคล) • แก้บั๊ก: จำกัดสิทธิ์นิเทศ/มอบหมายงาน, บัญชีที่บทบาทไม่ถูกต้องใช้งานไม่ได้, บันทึกผลแก้ ร/มส/มผ แล้วล้างแคชทันที'],
   ['2026-11-18','ศูนย์ควบคุมกำหนด "ขอบเขตชั้นที่ซื้อ" ได้ → โรงเรียนตั้งขอบเขตเกินสิทธิ์ไม่ได้ และโรงเรียนใหม่ใช้ขอบเขตตามที่ซื้ออัตโนมัติ (แสดงสิทธิ์ในหน้าตั้งค่า)'],
   ['2026-11-18','เติม 0 ช่องคะแนนว่าง (แอดมิน • เลือกวิชา×ห้อง • ย้อนกลับได้ • ข้ามนักเรียนที่ติด ร/มส/มผ และวิชาที่ล็อก) • ส่งออก SchoolMIS เลือกภาคเรียนได้ (ม.) + คอลัมน์ภาค/หน่วยกิต'],
@@ -6172,7 +6179,7 @@ const LOGIN_LOGO_BASE64='';
 const APP_NAME='NSR SMART ประถมศึกษา';
 const APP_NAME_HTML='NSR <span class="text-emerald-500">SMART</span> <span class="text-slate-600">ประถมศึกษา</span>';
 const APP_TAGLINE='ระบบรายงานผลการเรียน หลักสูตร 2568 (เทียบเคียง 2551)';
-const APP_BUILD='2026-12-23a'; // เลขเวอร์ชันหน้าเว็บ — ใช้เช็คว่าไฟล์ล่าสุดขึ้น GitHub Pages แล้วหรือยัง
+const APP_BUILD='2026-12-23b'; // เลขเวอร์ชันหน้าเว็บ — ใช้เช็คว่าไฟล์ล่าสุดขึ้น GitHub Pages แล้วหรือยัง
 const TH_M_ABBR=['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 // โหลดรายการ (วัน|ห้อง|คาบ) ที่เช็คแล้วของเดือนนั้น (cache ต่อเดือน)
 async function attMonthKeys(month){
